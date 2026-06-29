@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocuSearch - PDF & Excel Document Search Tool</title>
+    <!-- Tailwind CSS CDN for modern and responsive UI design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons for high quality indicators -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PDF.js for reading PDF documents in-browser offline -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <!-- SheetJS for reading Excel/CSV spreadsheet formats -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        /* Smooth Custom Scrollbar Design */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Style used for highlighting the matched text */
+        .highlight {
+            background-color: #fef08a;
+            color: #854d0e;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 font-sans">
+
+    <!-- Top Navigation Bar -->
+    <nav class="bg-white border-b border-slate-100 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-gradient-to-tr from-brand-500 to-brand-700 p-2.5 rounded-xl text-white shadow-md shadow-brand-500/20">
+                        <i data-lucide="search-code" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-bold bg-gradient-to-r from-brand-600 to-indigo-900 bg-clip-text text-transparent">DocuSearch</span>
+                        <span class="text-xs block text-slate-400 font-medium tracking-wider uppercase">PDF & Excel Analysis</span>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-600 border border-brand-100">
+                        <span class="w-1.5 h-1.5 rounded-full bg-brand-500 mr-1.5 animate-pulse"></span> Offline Powered
+                    </span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Workspace Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Panel: File Upload & Controls -->
+            <div class="lg:col-span-1 space-y-6">
+                <!-- Card 1: File Upload Section -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 transition duration-300 hover:shadow-md">
+                    <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center space-x-2">
+                        <i data-lucide="file-up" class="w-5 h-5 text-brand-500"></i>
+                        <span>Upload Document</span>
+                    </h2>
+                    
+                    <!-- Drag and Drop Zone -->
+                    <div id="drop-zone" class="border-2 border-dashed border-slate-200 hover:border-brand-500 rounded-xl p-8 text-center cursor-pointer transition-all bg-slate-50/50 hover:bg-brand-50/10 group relative">
+                        <input type="file" id="file-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept=".pdf, .xlsx, .xls, .csv">
+                        <div class="space-y-3">
+                            <div class="mx-auto w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-sm text-slate-400 group-hover:text-brand-500 transition-colors">
+                                <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                            </div>
+                            <div class="text-sm font-medium text-slate-600">
+                                Drag file here or <span class="text-brand-600 group-hover:underline">browse files</span>
+                            </div>
+                            <div class="text-xs text-slate-400">
+                                Supports PDF, XLSX, XLS, and CSV formats
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Selected File Details -->
+                    <div id="file-details" class="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-100 hidden">
+                        <div class="flex items-start space-x-3">
+                            <div id="file-icon-bg" class="p-2 rounded-lg text-white">
+                                <i id="file-icon" data-lucide="file" class="w-5 h-5"></i>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <p id="file-name" class="text-sm font-semibold text-slate-800 truncate"></p>
+                                <p id="file-size" class="text-xs text-slate-400"></p>
+                            </div>
+                            <button id="remove-file" class="text-slate-400 hover:text-red-500 p-1 rounded-lg hover:bg-slate-100 transition-colors">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Search Configuration Preferences -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                    <h3 class="text-sm font-bold text-slate-900 tracking-wider uppercase mb-4 flex items-center space-x-2">
+                        <i data-lucide="sliders" class="w-4 h-4 text-brand-500"></i>
+                        <span>Search Preferences</span>
+                    </h3>
+                    <div class="space-y-3">
+                        <label class="flex items-center space-x-3 p-3 bg-slate-50 hover:bg-slate-100/50 rounded-xl cursor-pointer transition-colors">
+                            <input type="checkbox" id="case-sensitive" class="w-4 h-4 text-brand-600 border-slate-300 rounded focus:ring-brand-500">
+                            <span class="text-sm font-medium text-slate-700">Case-Sensitive Match</span>
+                        </label>
+                        <label class="flex items-center space-x-3 p-3 bg-slate-50 hover:bg-slate-100/50 rounded-xl cursor-pointer transition-colors">
+                            <input type="checkbox" id="whole-word" class="w-4 h-4 text-brand-600 border-slate-300 rounded focus:ring-brand-500">
+                            <span class="text-sm font-medium text-slate-700">Match Whole Word Only</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Card 3: Live Statistics -->
+                <div id="stats-card" class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-2xl p-6 shadow-md relative overflow-hidden hidden">
+                    <div class="absolute -right-6 -bottom-6 opacity-10">
+                        <i data-lucide="activity" class="w-32 h-32"></i>
+                    </div>
+                    <h3 class="text-sm font-bold text-indigo-200 tracking-wider uppercase mb-4">Document Statistics</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <span class="text-xs text-indigo-300 block">Total Elements</span>
+                            <span id="stat-total-elements" class="text-2xl font-bold">0</span>
+                        </div>
+                        <div>
+                            <span class="text-xs text-indigo-300 block">Matches Found</span>
+                            <span id="stat-occurrences" class="text-2xl font-bold text-yellow-400">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Keyword Search Box and Results Grid -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Search Input Panel -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                    <div class="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3">
+                        <div class="relative flex-1">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                <i data-lucide="search" class="w-5 h-5"></i>
+                            </div>
+                            <input type="text" id="search-input" placeholder="Type a word or sentence to find..." class="block w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all">
+                        </div>
+                        <button id="search-btn" class="bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold px-6 py-3 rounded-xl shadow-md shadow-brand-500/10 transition-all flex items-center justify-center space-x-2">
+                            <i data-lucide="zap" class="w-4 h-4"></i>
+                            <span>Find Word</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Results Output Board -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 min-h-[450px] flex flex-col">
+                    <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-4">
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center space-x-2">
+                            <i data-lucide="list" class="w-5 h-5 text-brand-500"></i>
+                            <span>Located Occurrences</span>
+                        </h2>
+                        <!-- Actions & Download Menu -->
+                        <div id="results-actions" class="hidden flex items-center space-x-2">
+                            <button id="export-csv" class="inline-flex items-center px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors space-x-1">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                <span>Export CSV</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Processing Spinner -->
+                    <div id="loading-spinner" class="hidden my-auto py-12 flex-col items-center justify-center space-y-4">
+                        <div class="relative w-16 h-16">
+                            <div class="absolute inset-0 rounded-full border-4 border-slate-100"></div>
+                            <div class="absolute inset-0 rounded-full border-4 border-brand-500 border-t-transparent animate-spin"></div>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-sm font-semibold text-slate-700">Analyzing document structure...</p>
+                            <p id="progress-detail" class="text-xs text-slate-400 mt-1">Reading document text lines</p>
+                        </div>
+                    </div>
+
+                    <!-- Empty State View -->
+                    <div id="empty-state" class="my-auto py-12 flex flex-col items-center justify-center text-center max-w-sm mx-auto">
+                        <div class="w-16 h-16 bg-slate-50 border border-slate-100 rounded-2xl flex items-center justify-center text-slate-400 mb-4">
+                            <i data-lucide="file-text" class="w-8 h-8"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-800">No Document Uploaded</h3>
+                        <p class="text-sm text-slate-400 mt-1">Please drag and drop a PDF or Excel/CSV sheet onto the left sidebar to start looking for matching rows.</p>
+                    </div>
+
+                    <!-- Dynamic Results Container -->
+                    <div id="results-container" class="space-y-6 hidden flex-1 overflow-y-auto max-h-[600px] pr-2">
+                        <!-- Search results will automatically render here -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Custom Pop-up Alert Modal -->
+    <div id="alert-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl p-6 max-w-md w-full mx-4 shadow-xl transform scale-95 transition-transform duration-300">
+            <div class="flex items-center space-x-3 mb-4 text-amber-500">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                <h3 class="text-lg font-bold text-slate-900" id="alert-title">Notification</h3>
+            </div>
+            <p id="alert-message" class="text-slate-600 text-sm mb-6"></p>
+            <div class="flex justify-end">
+                <button id="close-alert" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-xl text-sm transition-colors">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // PDF.js global setup
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+        // Global State variables
+        let currentFile = null;
+        let parsedData = null; 
+        let foundMatches = [];
+
+        // Selecting UI elements
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const fileDetails = document.getElementById('file-details');
+        const fileNameEl = document.getElementById('file-name');
+        const fileSizeEl = document.getElementById('file-size');
+        const removeFileBtn = document.getElementById('remove-file');
+        const fileIconBg = document.getElementById('file-icon-bg');
+        const fileIcon = document.getElementById('file-icon');
+        const caseSensitiveChk = document.getElementById('case-sensitive');
+        const wholeWordChk = document.getElementById('whole-word');
+        const statsCard = document.getElementById('stats-card');
+        const statTotalElements = document.getElementById('stat-total-elements');
+        const statOccurrences = document.getElementById('stat-occurrences');
+        const searchInput = document.getElementById('search-input');
+        const searchBtn = document.getElementById('search-btn');
+        const resultsActions = document.getElementById('results-actions');
+        const exportCsvBtn = document.getElementById('export-csv');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const progressDetail = document.getElementById('progress-detail');
+        const emptyState = document.getElementById('empty-state');
+        const resultsContainer = document.getElementById('results-container');
+        
+        // Alert elements
+        const alertModal = document.getElementById('alert-modal');
+        const alertTitle = document.getElementById('alert-title');
+        const alertMessage = document.getElementById('alert-message');
+        const closeAlertBtn = document.getElementById('close-alert');
+
+        // Create initial lucide icons
+        lucide.createIcons();
+
+        // Custom Modal Alert Box (non-blocking alternative to browser alert())
+        function showAlert(title, message) {
+            alertTitle.textContent = title;
+            alertMessage.textContent = message;
+            alertModal.classList.remove('hidden');
+            setTimeout(() => {
+                alertModal.classList.remove('opacity-0');
+                alertModal.querySelector('div').classList.remove('scale-95');
+                alertModal.classList.add('opacity-100');
+                alertModal.querySelector('div').classList.add('scale-100');
+            }, 10);
+        }
+
+        // Close Pop-up Event
+        closeAlertBtn.addEventListener('click', () => {
+            alertModal.classList.add('opacity-0');
+            alertModal.querySelector('div').classList.add('scale-95');
+            alertModal.classList.remove('opacity-100');
+            alertModal.querySelector('div').classList.remove('scale-100');
+            setTimeout(() => {
+                alertModal.classList.add('hidden');
+            }, 300);
+        });
+
+        // Set up Drag and Drop configurations
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-brand-500', 'bg-brand-50/20');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-brand-500', 'bg-brand-50/20');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        dropZone.addEventListener('click', (e) => {
+            if(e.target !== fileInput) {
+                fileInput.click();
+            }
+        });
+
+        // Process selected file routing
+        function handleFileSelect(file) {
+            const extension = file.name.split('.').pop().toLowerCase();
+            const validExtensions = ['pdf', 'xlsx', 'xls', 'csv'];
+
+            if (!validExtensions.includes(extension)) {
+                showAlert('Unsupported Format', 'Please upload a PDF, Excel (.xlsx, .xls) or CSV document.');
+                return;
+            }
+
+            currentFile = file;
+            displayFileMetadata(file, extension);
+            parseDocument(file, extension);
+        }
+
+        // Display selected file metrics
+        function displayFileMetadata(file, ext) {
+            fileNameEl.textContent = file.name;
+            fileSizeEl.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+            
+            if (ext === 'pdf') {
+                fileIconBg.className = 'p-2 rounded-lg text-white bg-red-500 shadow-md shadow-red-500/10';
+                fileIcon.setAttribute('data-lucide', 'file-text');
+            } else {
+                fileIconBg.className = 'p-2 rounded-lg text-white bg-emerald-500 shadow-md shadow-emerald-500/10';
+                fileIcon.setAttribute('data-lucide', 'sheet');
+            }
+            lucide.createIcons();
+            
+            fileDetails.classList.remove('hidden');
+        }
+
+        // Reset workspace when file is discarded
+        removeFileBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            currentFile = null;
+            parsedData = null;
+            fileInput.value = '';
+            fileDetails.classList.add('hidden');
+            statsCard.classList.add('hidden');
+            emptyState.classList.remove('hidden');
+            resultsContainer.classList.add('hidden');
+            resultsActions.classList.add('hidden');
+            searchInput.value = '';
+            statOccurrences.textContent = '0';
+        });
+
+        // Main Parser Director
+        async function parseDocument(file, extension) {
+            showLoading(true, 'Analyzing file elements...');
+            try {
+                if (extension === 'pdf') {
+                    parsedData = await parsePDF(file);
+                } else {
+                    parsedData = await parseExcel(file);
+                }
+                showLoading(false);
+                updateStatsPanel();
+                showAlert('Analysis Complete', `"${file.name}" loaded successfully. You can search now!`);
+            } catch (err) {
+                console.error(err);
+                showLoading(false);
+                showAlert('Error Loading File', 'Could not open the uploaded document. Ensure it is not locked with a password.');
+                removeFileBtn.click();
+            }
+        }
+
+        // Toggle Loading Indicators
+        function showLoading(show, message = 'Processing...') {
+            if (show) {
+                loadingSpinner.classList.remove('hidden');
+                emptyState.classList.add('hidden');
+                resultsContainer.classList.add('hidden');
+                progressDetail.textContent = message;
+            } else {
+                loadingSpinner.classList.add('hidden');
+            }
+        }
+
+        // Update Statistics card details
+        function updateStatsPanel() {
+            statsCard.classList.remove('hidden');
+            if (parsedData.type === 'pdf') {
+                statTotalElements.textContent = `${parsedData.pages.length} Page(s)`;
+            } else {
+                let totalRows = 0;
+                parsedData.sheets.forEach(sh => totalRows += sh.rows.length);
+                statTotalElements.textContent = `${parsedData.sheets.length} Sheets / ${totalRows} Rows`;
+            }
+        }
+
+        // PDF Text Parser - preserve horizontal baseline boundaries to construct rows
+        async function parsePDF(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            const parsedPages = [];
+
+            for (let i = 1; i <= pdf.numPages; i++) {
+                progressDetail.textContent = `Analyzing text layouts on page: ${i} of ${pdf.numPages}`;
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                const items = textContent.items;
+
+                // Group text entries by their vertical coordinate line values
+                const lines = {};
+                items.forEach(item => {
+                    if (!item.str.trim()) return;
+                    const y = item.transform ? item.transform[5] : 0;
+                    const tolerance = 4; // Max distance variance to align split words/cells on the same row
+                    
+                    let foundLineY = null;
+                    for (const lineY in lines) {
+                        if (Math.abs(parseFloat(lineY) - y) < tolerance) {
+                            foundLineY = lineY;
+                            break;
+                        }
+                    }
+                    if (foundLineY !== null) {
+                        lines[foundLineY].push(item);
+                    } else {
+                        lines[y] = [item];
+                    }
+                });
+
+                // Sort vertical lines from top margin downwards
+                const sortedYKeys = Object.keys(lines).sort((a, b) => parseFloat(b) - parseFloat(a));
+                
+                const structuredLines = [];
+
+                sortedYKeys.forEach(yKey => {
+                    const lineItems = lines[yKey];
+                    // Sort items horizontally within the row (left-to-right alignment)
+                    lineItems.sort((a, b) => {
+                        const ax = a.transform ? a.transform[4] : 0;
+                        const bx = b.transform ? b.transform[4] : 0;
+                        return ax - bx;
+                    });
+                    
+                    let rowString = "";
+                    let lastXEnd = 0;
+
+                    lineItems.forEach((item, index) => {
+                        const itemX = item.transform ? item.transform[4] : 0;
+                        const itemWidth = item.width || (item.str.length * 6);
+
+                        if (index > 0) {
+                            const gap = itemX - lastXEnd;
+                            if (gap > 20) {
+                                // Column spacer gap separator to format rows nicely
+                                rowString += "   |   ";
+                            } else if (gap > 3) {
+                                rowString += " ";
+                            }
+                        }
+                        rowString += item.str;
+                        lastXEnd = itemX + itemWidth;
+                    });
+
+                    if (rowString.trim()) {
+                        structuredLines.push(rowString);
+                    }
+                });
+
+                parsedPages.push({
+                    pageNumber: i,
+                    structuredLines: structuredLines
+                });
+            }
+            return {
+                type: 'pdf',
+                pages: parsedPages
+            };
+        }
+
+        // SheetJS Spreadsheet Document Parser
+        async function parseExcel(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const data = new Uint8Array(arrayBuffer);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const parsedSheets = [];
+
+            workbook.SheetNames.forEach((sheetName) => {
+                progressDetail.textContent = `Processing sheet cells: "${sheetName}"`;
+                const worksheet = workbook.Sheets[sheetName];
+                
+                const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1:A1');
+                const rows = [];
+                
+                // Track header keys based on the first horizontal row
+                const headers = [];
+                for (let C = range.s.c; C <= range.e.c; ++C) {
+                    const headerRef = XLSX.utils.encode_cell({ r: range.s.r, c: C });
+                    const headerCell = worksheet[headerRef];
+                    headers.push(headerCell ? String(headerCell.v || '').trim() : `Col ${XLSX.utils.encode_col(C)}`);
+                }
+
+                for (let R = range.s.r; R <= range.e.r; ++R) {
+                    const rowCells = [];
+                    for (let C = range.s.c; C <= range.e.c; ++C) {
+                        const cellRef = XLSX.utils.encode_cell({ r: R, c: C });
+                        const cell = worksheet[cellRef];
+                        rowCells.push({
+                            colLetter: XLSX.utils.encode_col(C),
+                            colIndex: C - range.s.c,
+                            rowNumber: R + 1,
+                            cellRef: cellRef,
+                            value: cell ? String(cell.v || '').trim() : ''
+                        });
+                    }
+                    if (rowCells.some(cell => cell.value !== '')) {
+                        rows.push(rowCells);
+                    }
+                }
+
+                parsedSheets.push({
+                    name: sheetName,
+                    headers: headers,
+                    rows: rows
+                });
+            });
+
+            return {
+                type: 'excel',
+                sheets: parsedSheets
+            };
+        }
+
+        // Bind search buttons and keyboard events
+        searchBtn.addEventListener('click', performSearch);
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+
+        // Initialize keyword regex checking
+        function performSearch() {
+            const query = searchInput.value.trim();
+            if (!query) {
+                showAlert('Input Required', 'Please enter a keyword to look up inside the search bar.');
+                return;
+            }
+            if (!parsedData) {
+                showAlert('Document Missing', 'Upload a PDF or Spreadsheet document before attempting to search.');
+                return;
+            }
+
+            showLoading(true, 'Scanning document content...');
+            
+            const caseSensitive = caseSensitiveChk.checked;
+            const wholeWord = wholeWordChk.checked;
+            let regexFlags = caseSensitive ? 'g' : 'gi';
+            let escapedQuery = query.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+            let pattern = wholeWord ? `\\b${escapedQuery}\\b` : escapedQuery;
+            
+            let searchRegex;
+            try {
+                searchRegex = new RegExp(pattern, regexFlags);
+            } catch (err) {
+                searchRegex = new RegExp(escapedQuery, regexFlags);
+            }
+
+            foundMatches = [];
+
+            if (parsedData.type === 'pdf') {
+                searchPDFContents(searchRegex, query);
+            } else {
+                searchExcelContents(searchRegex, query);
+            }
+
+            displayResults();
+        }
+
+        // Line-by-line PDF Search Scanner (retrieves surrounding rows for context)
+        function searchPDFContents(regex, rawQuery) {
+            parsedData.pages.forEach(page => {
+                const lines = page.structuredLines;
+                lines.forEach((lineText, lineIndex) => {
+                    regex.lastIndex = 0;
+                    const matches = [...lineText.matchAll(regex)];
+                    
+                    if (matches.length > 0) {
+                        const prevLine = lineIndex > 0 ? lines[lineIndex - 1] : null;
+                        const nextLine = lineIndex < lines.length - 1 ? lines[lineIndex + 1] : null;
+
+                        foundMatches.push({
+                            location: `Page ${page.pageNumber}, Row ${lineIndex + 1}`,
+                            cellRef: null,
+                            sheetName: null,
+                            pageNumber: page.pageNumber,
+                            contextText: lineText,
+                            prevLine: prevLine,
+                            nextLine: nextLine,
+                            rawMatch: matches[0][0]
+                        });
+                    }
+                });
+            });
+        }
+
+        // Spreadsheet Search (retrieves matching coordinate cell value with row neighbors)
+        function searchExcelContents(regex, rawQuery) {
+            parsedData.sheets.forEach(sheet => {
+                sheet.rows.forEach(row => {
+                    row.forEach(cell => {
+                        if (cell.value) {
+                            regex.lastIndex = 0;
+                            const hasMatch = regex.test(cell.value);
+                            if (hasMatch) {
+                                foundMatches.push({
+                                    location: `Sheet: ${sheet.name} | Row: ${cell.rowNumber}`,
+                                    cellRef: cell.cellRef,
+                                    sheetName: sheet.name,
+                                    pageNumber: null,
+                                    contextText: cell.value,
+                                    rawMatch: cell.value.match(regex)[0],
+                                    matchedCellRef: cell.cellRef,
+                                    rowData: row, 
+                                    sheetHeaders: sheet.headers
+                                });
+                            }
+                        }
+                    });
+                });
+            });
+        }
+
+        // Format and render results in the UI container
+        function displayResults() {
+            showLoading(false);
+            resultsContainer.innerHTML = '';
+            statOccurrences.textContent = foundMatches.length;
+
+            if (foundMatches.length === 0) {
+                emptyState.classList.remove('hidden');
+                resultsContainer.classList.add('hidden');
+                resultsActions.classList.add('hidden');
+                
+                emptyState.innerHTML = `
+                    <div class="w-16 h-16 bg-amber-50 border border-amber-100 rounded-2xl flex items-center justify-center text-amber-500 mb-4 animate-bounce">
+                        <i data-lucide="info" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">No Matches Found</h3>
+                    <p class="text-sm text-slate-400 mt-1">Try disabling "Match Whole Word" or check your search casing.</p>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            resultsContainer.classList.remove('hidden');
+            resultsActions.classList.remove('hidden');
+
+            foundMatches.forEach((item, idx) => {
+                const element = document.createElement('div');
+                element.className = 'p-5 bg-white rounded-2xl border border-slate-100 hover:border-brand-500 hover:shadow-lg transition-all duration-300';
+                
+                if (item.pageNumber) {
+                    // PDF Row Layout Preview (displays target line plus neighbors above & below)
+                    const escapedContext = escapeHtml(item.contextText);
+                    const highlightedContext = highlightWord(escapedContext, item.rawMatch);
+
+                    element.innerHTML = `
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center space-x-2">
+                                <span class="p-2 rounded-xl bg-indigo-50 text-brand-600">
+                                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                                </span>
+                                <span class="text-xs font-bold text-slate-500 tracking-wider uppercase">PDF Table Row Match</span>
+                            </div>
+                            <span class="text-xs font-semibold px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg">
+                                ${item.location}
+                            </span>
+                        </div>
+                        <div class="mt-2 text-xs font-mono space-y-1 bg-slate-50 p-4 rounded-xl border border-slate-100 overflow-x-auto">
+                            ${item.prevLine ? `<div class="text-slate-400 opacity-50 truncate" title="${escapeHtml(item.prevLine)}">${escapeHtml(item.prevLine)}</div>` : ''}
+                            <div class="text-slate-900 font-bold border-y border-indigo-100/50 py-1.5 bg-brand-50/20 whitespace-nowrap">
+                                ${highlightedContext}
+                            </div>
+                            ${item.nextLine ? `<div class="text-slate-400 opacity-50 truncate" title="${escapeHtml(item.nextLine)}">${escapeHtml(item.nextLine)}</div>` : ''}
+                        </div>
+                    `;
+                } else {
+                    // Grid Columns spreadsheet row formatting layout
+                    let columnsHtml = '';
+                    item.rowData.forEach((cell, index) => {
+                        const headerName = item.sheetHeaders[index] || `Col ${cell.colLetter}`;
+                        const isMatchedCell = cell.cellRef === item.matchedCellRef;
+                        
+                        columnsHtml += `
+                            <div class="flex flex-col min-w-[150px] flex-1 bg-slate-50 rounded-xl p-3 border ${isMatchedCell ? 'border-amber-400 bg-amber-50/30 ring-2 ring-amber-400/20' : 'border-slate-100'} transition-all">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex justify-between">
+                                    <span>${headerName}</span>
+                                    <span class="text-slate-300">(${cell.colLetter})</span>
+                                </span>
+                                <p class="text-sm font-medium ${isMatchedCell ? 'text-amber-900 font-semibold' : 'text-slate-700'} truncate" title="${escapeHtml(cell.value)}">
+                                    ${isMatchedCell ? highlightWord(escapeHtml(cell.value), item.rawMatch) : escapeHtml(cell.value || '-')}
+                                </p>
+                            </div>
+                        `;
+                    });
+
+                    element.innerHTML = `
+                        <div class="flex items-center justify-between mb-3 border-b border-slate-100 pb-3">
+                            <div class="flex items-center space-x-2">
+                                <span class="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+                                    <i data-lucide="grid" class="w-4 h-4"></i>
+                                </span>
+                                <span class="text-xs font-bold text-slate-500 tracking-wider uppercase">Excel Sheet Match</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="text-xs font-semibold px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg">
+                                    ${item.location}
+                                </span>
+                                <span class="text-xs font-semibold px-3 py-1.5 bg-amber-100 text-amber-800 rounded-lg">
+                                    Cell: ${item.matchedCellRef}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">Complete Row Context:</span>
+                            <div class="flex flex-wrap gap-3 overflow-x-auto pb-2">
+                                ${columnsHtml}
+                            </div>
+                        </div>
+                    `;
+                }
+                resultsContainer.appendChild(element);
+            });
+
+            lucide.createIcons();
+        }
+
+        // Escape helper against script injections
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // Highlight generator
+        function highlightWord(text, searchWord) {
+            if (!searchWord) return text;
+            const escapedSearch = searchWord.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+            const regex = new RegExp(`(${escapedSearch})`, 'gi');
+            return text.replace(regex, '<span class="highlight">$1</span>');
+        }
+
+        // Export matches into a download-ready CSV structure
+        exportCsvBtn.addEventListener('click', () => {
+            if (foundMatches.length === 0) return;
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Index,Document Type,Location,Context Details\n";
+
+            foundMatches.forEach((match, index) => {
+                const docType = match.pageNumber ? "PDF Document" : "Excel Spreadsheet";
+                const location = match.location.replace(/"/g, '""');
+                const context = match.contextText.replace(/"/g, '""');
+                
+                csvContent += `"${index + 1}","${docType}","${location}","${context}"\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `DocuSearch_Results_${Date.now()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+    </script>
+</body>
+</html>
